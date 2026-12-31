@@ -34,6 +34,12 @@ input[type=range] { width: 100%; margin: 0; height: 34px; accent-color: #e3134c;
 #cle input { width: 100%; font-size: 17px; padding: 13px; border-radius: 11px; border: 1px solid #444; background: #000; color: #fff; -webkit-user-select: text; user-select: text; }
 #toast { position: fixed; left: 16px; right: 16px; bottom: calc(100px + env(safe-area-inset-bottom)); background: #33333d; padding: 13px 16px; border-radius: 11px; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 20; }
 #toast.v { opacity: 1; }
+@media (min-width: 800px) and (hover: hover) {
+  main { max-width: 1180px; padding: 22px; } #list { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; } #list .item { margin: 0; align-self: start; } #list .note { grid-column: 1 / -1; }
+  button:not(:disabled) { cursor: pointer; } button:not(:disabled):hover { filter: brightness(1.2); } .stage { cursor: grab; }
+  #ed .row, #ed input, #cle input, #cle button { width: 100%; max-width: 900px; margin-left: auto; margin-right: auto; } #foot { justify-content: center; } #foot button { max-width: 340px; }
+}
+body.drop main { outline: 3px dashed #e3134c; outline-offset: -8px; border-radius: 16px; }
 </style>
 </head>
 <body>
@@ -46,7 +52,7 @@ input[type=range] { width: 100%; margin: 0; height: 34px; accent-color: #e3134c;
 </main>
 <div id="foot"><button id="undo">Annuler</button><button class="prim" id="send">Envoyer sur la télé</button></div>
 <div id="ed">
-  <p>Glissez avec un doigt, zoomez avec deux</p>
+  <p id="aide">Glissez avec un doigt, zoomez avec deux</p>
   <div class="stage" id="stage"><canvas id="cv"></canvas></div>
   <input type="range" id="zoom" min="100" max="400" value="100" aria-label="Zoom">
   <p id="warn"></p>
@@ -170,6 +176,17 @@ input[type=range] { width: 100%; margin: 0; height: 34px; accent-color: #e3134c;
     var div = ids.length; cur.x += (e.clientX - o[0]) * k / div; cur.y += (e.clientY - o[1]) * k / div; P[e.pointerId] = [e.clientX, e.clientY]; paintAll();
   });
   ['pointerup', 'pointercancel'].forEach(function (t) { st.addEventListener(t, function (e) { delete P[e.pointerId]; }); });
+  // ordinateur : molette pour zoomer, photos déposées depuis le Finder
+  if (matchMedia('(hover: hover)').matches) { $('aide').textContent = 'Glissez l\'image pour la placer, molette pour zoomer'; $('add').textContent = '＋ Ajouter des photos (ou glissez-les ici)'; }
+  st.addEventListener('wheel', function (e) { if (!cur) return; e.preventDefault(); var z = Math.max(1, Math.min(4, cur.z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 300))), f = z / cur.z; cur.z = z; cur.x *= f; cur.y *= f; paintAll(); }, { passive: false });
+  document.addEventListener('dragover', function (e) { e.preventDefault(); document.body.classList.add('drop'); });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+  document.addEventListener('drop', function (e) {
+    e.preventDefault(); document.body.classList.remove('drop'); if (busy || !key()) return;
+    var l = [].filter.call(e.dataTransfer.files, function (f) { return /^image\//.test(f.type) || /\.hei[cf]$/i.test(f.name); }); if (!l.length) return;
+    files = files.concat(l); if (!cur) next();
+  });
+  window.modifs = function () { return changed() || busy; };   // lu par l'appli Mac avant de fermer
   $('skip').onclick = next;
   $('ok').onclick = function () { var c = document.createElement('canvas'); c.width = W; c.height = H; paint(c.getContext('2d'), 1); c.toBlob(function (b) { items.push({ blob: b, url: URL.createObjectURL(b) }); draw(); next(); }, 'image/jpeg', 0.88); };
   window.addEventListener('beforeunload', function (e) { if (changed()) e.preventDefault(); });
