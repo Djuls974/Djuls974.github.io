@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Affiches Ôté TV">
+<title>Affiches Ôté TV</title>
+<link rel="apple-touch-icon" href="icone.png"><link rel="icon" href="icone.png">
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: #0e0e10; color: #f2f2f5; font: 17px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; padding-bottom: calc(110px + env(safe-area-inset-bottom)); -webkit-user-select: none; user-select: none; }
+header { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: #000; position: sticky; top: 0; z-index: 5; }
+header img { width: 40px; border-radius: 9px; } header b { font-size: 19px; display: block; line-height: 1.2; } header small { color: #9a9aa6; }
+main { padding: 16px; max-width: 760px; margin: 0 auto; }
+button { appearance: none; border: 0; border-radius: 11px; min-height: 44px; padding: 0 14px; font: inherit; font-weight: 600; color: #fff; background: #2f2f39; }
+button:disabled { opacity: .35; }
+.prim { background: #e3134c; }
+.big { width: 100%; min-height: 54px; }
+.item { background: #1b1b21; border-radius: 13px; overflow: hidden; margin-top: 14px; }
+.item img { display: block; width: 100%; aspect-ratio: 3/1; object-fit: cover; background: #000; }
+.item .bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; } .item .n { flex: 1; font-weight: 700; } .item .n i { font-style: normal; color: #ff6b8f; font-size: 14px; margin-left: 8px; }
+.note { color: #9a9aa6; font-size: 15px; margin: 14px 0 0; }
+#foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.92); display: none; gap: 10px; z-index: 6; }
+#foot button { flex: 1; min-height: 52px; } #foot .prim { flex: 2; }
+#ed, #cle { position: fixed; inset: 0; background: #0e0e10; z-index: 10; display: none; flex-direction: column; justify-content: center; padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); gap: 14px; overflow: auto; }
+.stage { width: 100%; max-width: 900px; margin: 0 auto; aspect-ratio: 3/1; border-radius: 8px; overflow: hidden; touch-action: none; background: #000; } .stage canvas { width: 100%; height: 100%; display: block; }
+.row { display: flex; gap: 10px; } .row button { flex: 1; padding: 0 6px; font-size: 16px; } .on { background: #e3134c; }
+#ed p, #cle p { margin: 0; text-align: center; color: #b9b9c4; font-size: 15px; } #warn { min-height: 22px; }
+input[type=range] { width: 100%; margin: 0; height: 34px; accent-color: #e3134c; }
+#cle input { width: 100%; font-size: 17px; padding: 13px; border-radius: 11px; border: 1px solid #444; background: #000; color: #fff; -webkit-user-select: text; user-select: text; }
+#toast { position: fixed; left: 16px; right: 16px; bottom: calc(100px + env(safe-area-inset-bottom)); background: #33333d; padding: 13px 16px; border-radius: 11px; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 20; }
+#toast.v { opacity: 1; }
+</style>
+</head>
+<body>
+<header><img src="icone.png" alt=""><div><b>Affiches Ôté TV</b><small>Télé Samsung</small></div></header>
+<main>
+  <button class="prim big" id="add">＋ Ajouter des photos</button>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+  <div id="list"><p class="note">Chargement…</p></div>
+  <p class="note">Les affiches défilent dans cet ordre. La télé les met à jour à l'ouverture d'Ôté TV ou en restant sur l'accueil, en 10 minutes environ.</p>
+</main>
+<div id="foot"><button id="undo">Annuler</button><button class="prim" id="send">Envoyer sur la télé</button></div>
+<div id="ed">
+  <p>Glissez avec un doigt, zoomez avec deux</p>
+  <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+  <input type="range" id="zoom" min="100" max="400" value="100" aria-label="Zoom">
+  <p id="warn"></p>
+  <div class="row"><button id="mc" class="on">Remplir</button><button id="mf">Photo entière</button><button id="rot">Tourner ⟳</button></div>
+  <div class="row"><button id="skip">Annuler</button><button class="prim" id="ok">Ajouter</button></div>
+</div>
+<div id="cle"><p>Collez ici la clé GitHub, une seule fois.</p><input id="ck" type="password" autocomplete="off" placeholder="github_pat_…"><button class="prim big" id="cok">Valider</button></div>
+<div id="toast" role="status"></div>
+<script>
+(function () {
+  'use strict';
+  var DEPOT = 'Djuls974/Djuls974.github.io', API = window.__API || 'https://api.github.com', RAW = window.__RAW || 'https://raw.githubusercontent.com/' + DEPOT + '/main/';
+  var W = 1920, H = 640, MAX = 20, $ = function (i) { return document.getElementById(i); };
+  var h = /[#&]cle=([\w-]+)/.exec(location.hash);
+  if (h) try { localStorage.setItem('cle', h[1]); } catch (e) { }   // l'adresse garde la clé : l'icône de l'écran d'accueil en a besoin
+  function key() { return (h && h[1]) || localStorage.getItem('cle') || ''; }
+  var saved = [], items = [], rev = 0, files = [], cur = null, busy = false;   // élément : { sha, url } déjà en ligne, ou { blob, url } nouveau
+
+  function toast(t, ms) { var e = $('toast'); e.textContent = t; e.classList.add('v'); clearTimeout(e._t); e._t = setTimeout(function () { e.classList.remove('v'); }, ms || 3500); }
+  function gh(m, p, b) {
+    return fetch(API + '/repos/' + DEPOT + p, { method: m, cache: 'no-store', headers: { Authorization: 'Bearer ' + key(), Accept: 'application/vnd.github+json' }, body: b ? JSON.stringify(b) : undefined }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.ok) return j;
+        var e = new Error(r.status === 401 ? 'La clé GitHub n\'est plus valable.' : r.status === 403 || r.status === 404 ? 'Accès refusé par GitHub (clé ou dépôt).' : 'GitHub : ' + (j.message || r.status)); e.status = r.status; throw e;
+      });
+    }, function () { throw new Error('Pas de connexion Internet.'); });
+  }
+  function head() {
+    return gh('GET', '/git/ref/heads/main').then(function (r) { return gh('GET', '/git/commits/' + r.object.sha).then(function (c) { return gh('GET', '/git/trees/' + c.tree.sha + '?recursive=1').then(function (t) { return { commit: r.object.sha, tree: c.tree.sha, files: t.tree }; }); }); });
+  }
+  function read(hd) {
+    var by = {}, top = 0;
+    hd.files.forEach(function (f) { var m = /^tv\/r(\d+)-(\d+)\.jpg$/.exec(f.path); if (!m) return; top = Math.max(top, +m[1]); (by[m[1]] = by[m[1]] || []).push({ n: +m[2], sha: f.sha, url: RAW + f.path }); });
+    return { rev: top, list: (by[top] || []).sort(function (a, b) { return a.n - b.n; }) };
+  }
+  function load() {
+    if (!key()) { $('cle').style.display = 'flex'; return; }
+    head().then(function (hd) { var r = read(hd); rev = r.rev; saved = r.list; items = saved.slice(); draw(); }, function (e) {
+      $('list').innerHTML = ''; var p = document.createElement('p'); p.className = 'note'; p.textContent = e.message; var b = document.createElement('button'); b.textContent = 'Réessayer'; b.onclick = load; $('list').appendChild(p); $('list').appendChild(b);
+      if (e.status === 401) { $('cle').style.display = 'flex'; }
+    });
+  }
+  $('cok').onclick = function () { var v = $('ck').value.trim(); if (!v) return; h = null; localStorage.setItem('cle', v); $('ck').value = ''; $('cle').style.display = 'none'; load(); };
+
+  // ---------- liste
+  function changed() { return items.length !== saved.length || items.some(function (x, i) { return x !== saved[i]; }); }
+  function mk(t, lab, on, fn) { var b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-label', lab); b.disabled = !on || busy; b.onclick = fn; return b; }
+  function draw() {
+    var L = $('list'); L.innerHTML = '';
+    items.forEach(function (x, i) {
+      var d = document.createElement('div'), im = document.createElement('img'), bar = document.createElement('div'), n = document.createElement('div');
+      d.className = 'item'; im.src = x.url; im.alt = 'Affiche ' + (i + 1); bar.className = 'bar'; n.className = 'n'; n.textContent = i + 1;
+      if (x.blob) { var t = document.createElement('i'); t.textContent = 'nouvelle'; n.appendChild(t); }
+      bar.appendChild(n); bar.appendChild(mk('▲', 'Monter', i > 0, function () { swap(i, i - 1); })); bar.appendChild(mk('▼', 'Descendre', i < items.length - 1, function () { swap(i, i + 1); }));
+      bar.appendChild(mk('Supprimer', 'Supprimer', items.length > 1, function () { items.splice(i, 1); draw(); }));
+      d.appendChild(im); d.appendChild(bar); L.appendChild(d);
+    });
+    $('foot').style.display = changed() ? 'flex' : 'none'; $('add').disabled = busy || items.length >= MAX;
+  }
+  function swap(a, b) { var t = items[a]; items[a] = items[b]; items[b] = t; draw(); }
+  $('undo').onclick = function () { items = saved.slice(); draw(); };
+
+  // ---------- envoi : tout part en une seule fois, la télé ne voit jamais une liste à moitié changée
+  function b64(blob) { return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok(r.result.split(',')[1]); }; r.onerror = ko; r.readAsDataURL(blob); }); }
+  function up(blob) { return b64(blob).then(function (s) { return gh('POST', '/git/blobs', { content: s, encoding: 'base64' }); }).then(function (j) { return j.sha; }); }
+  // la télé lit « combien d'affiches » et « quelle version » dans la largeur et la hauteur de cette petite image
+  function index(n, r) { var c = document.createElement('canvas'); c.width = n; c.height = r; c.getContext('2d').fillRect(0, 0, n, r); return new Promise(function (ok) { c.toBlob(ok, 'image/png'); }); }
+  $('send').onclick = function () {
+    if (busy) return; busy = true; draw(); $('send').disabled = $('undo').disabled = true; $('send').textContent = 'Envoi…';
+    var nr, hd, list = items.slice(), out = [];
+    head().then(function (x) {
+      hd = x; nr = read(x).rev + 1;
+      if (nr - 1 !== rev) throw new Error('Les affiches ont été changées ailleurs. Fermez puis rouvrez l\'appli.');
+      return list.reduce(function (p, it, i) { return p.then(function () { return it.sha || up(it.blob); }).then(function (s) { it.sha = s; out.push({ path: 'tv/r' + nr + '-' + (i + 1) + '.jpg', mode: '100644', type: 'blob', sha: s }); }); }, Promise.resolve());
+    }).then(function () { return index(list.length, nr); }).then(up).then(function (s) {
+      out.push({ path: 'tv/index.png', mode: '100644', type: 'blob', sha: s });
+      // la version précédente reste en ligne, le temps que la télé passe à la nouvelle
+      hd.files.forEach(function (f) { var m = /^tv\/r(\d+)-\d+\.jpg$/.exec(f.path); if (m && +m[1] < nr - 1) out.push({ path: f.path, mode: '100644', type: 'blob', sha: null }); });
+      return gh('POST', '/git/trees', { base_tree: hd.tree, tree: out });
+    }).then(function (t) { return gh('POST', '/git/commits', { message: 'Affiches ' + nr, tree: t.sha, parents: [hd.commit] }); })
+      .then(function (c) { return gh('PATCH', '/git/refs/heads/main', { sha: c.sha }); })
+      .then(function () { rev = nr; items = list.map(function (x) { return { sha: x.sha, url: x.url }; }); saved = items.slice(); toast('Envoyé ! La télé se mettra à jour toute seule.', 5000); }, function (e) { toast('Rien n\'a été changé. ' + e.message, 7000); })
+      .then(function () { busy = false; $('send').disabled = $('undo').disabled = false; $('send').textContent = 'Envoyer sur la télé'; draw(); });
+  };
+
+  // ---------- cadrage
+  var cv = $('cv'), ctx = cv.getContext('2d'), st = $('stage'), P = {};
+  $('add').onclick = function () { $('file').click(); };
+  $('file').onchange = function () { files = files.concat([].slice.call(this.files)); this.value = ''; next(); };
+  function next() {
+    cur = null;
+    if (files.length && items.length >= MAX) { files = []; toast(MAX + ' affiches au maximum.'); }
+    if (!files.length) { $('ed').style.display = 'none'; return; }
+    var u = URL.createObjectURL(files.shift()), im = new Image();
+    im.onload = function () { cur = { img: im, iw: im.naturalWidth, ih: im.naturalHeight, rot: 0, fit: false, z: 1, x: 0, y: 0 }; $('ed').style.display = 'flex'; var r = st.getBoundingClientRect(), k = window.devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; paintAll(); };
+    im.onerror = function () { toast('Cette photo ne peut pas être lue.'); next(); }; im.src = u;
+  }
+  function dims() { return cur.rot % 180 ? [cur.ih, cur.iw] : [cur.iw, cur.ih]; }
+  function sc() { var d = dims(); return (cur.fit ? Math.min : Math.max)(W / d[0], H / d[1]) * cur.z; }
+  function pic(c, s, x, y) { c.save(); c.translate(x, y); c.rotate(cur.rot * Math.PI / 180); c.drawImage(cur.img, -cur.iw * s / 2, -cur.ih * s / 2, cur.iw * s, cur.ih * s); c.restore(); }
+  function paint(c, k) {
+    c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingQuality = 'high'; c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+    if (cur.fit) { var d = dims(), t = document.createElement('canvas'), q = t.getContext('2d'); t.width = 48; t.height = 16; pic(q, Math.max(48 / d[0], 16 / d[1]), 24, 8); c.drawImage(t, -40, -20, W + 80, H + 40); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, 0, W, H); }
+    pic(c, sc(), W / 2 + cur.x, H / 2 + cur.y);
+  }
+  function paintAll() {
+    if (!cur) return; cur.z = Math.max(1, Math.min(4, cur.z));
+    var d = dims(), s = sc(), mx = Math.abs(d[0] * s - W) / 2, my = Math.abs(d[1] * s - H) / 2;
+    cur.x = Math.max(-mx, Math.min(mx, cur.x)); cur.y = Math.max(-my, Math.min(my, cur.y));
+    paint(ctx, cv.width / W); $('zoom').value = cur.z * 100; $('mc').className = cur.fit ? '' : 'on'; $('mf').className = cur.fit ? 'on' : '';
+    $('warn').textContent = s > 1.6 ? '⚠ Photo trop petite : elle sera floue sur la télé.' : '';
+  }
+  function mode(f) { cur.fit = f; cur.z = 1; cur.x = cur.y = 0; paintAll(); }
+  $('mc').onclick = function () { mode(false); }; $('mf').onclick = function () { mode(true); };
+  $('rot').onclick = function () { cur.rot = (cur.rot + 90) % 360; cur.x = cur.y = 0; paintAll(); };
+  $('zoom').oninput = function () { cur.z = this.value / 100; paintAll(); };
+  st.addEventListener('pointerdown', function (e) { P[e.pointerId] = [e.clientX, e.clientY]; try { st.setPointerCapture(e.pointerId); } catch (x) { } });
+  st.addEventListener('pointermove', function (e) {
+    if (!cur || !P[e.pointerId]) return; var ids = Object.keys(P), k = W / st.getBoundingClientRect().width, o = P[e.pointerId], other = ids.filter(function (i) { return i != e.pointerId; })[0];
+    if (other != null) { var q = P[other], a = Math.hypot(o[0] - q[0], o[1] - q[1]), b = Math.hypot(e.clientX - q[0], e.clientY - q[1]); if (a > 10) { var f = Math.max(1, Math.min(4, cur.z * b / a)) / cur.z; cur.z *= f; cur.x *= f; cur.y *= f; } }
+    var div = ids.length; cur.x += (e.clientX - o[0]) * k / div; cur.y += (e.clientY - o[1]) * k / div; P[e.pointerId] = [e.clientX, e.clientY]; paintAll();
+  });
+  ['pointerup', 'pointercancel'].forEach(function (t) { st.addEventListener(t, function (e) { delete P[e.pointerId]; }); });
+  $('skip').onclick = next;
+  $('ok').onclick = function () { var c = document.createElement('canvas'); c.width = W; c.height = H; paint(c.getContext('2d'), 1); c.toBlob(function (b) { items.push({ blob: b, url: URL.createObjectURL(b) }); draw(); next(); }, 'image/jpeg', 0.88); };
+  window.addEventListener('beforeunload', function (e) { if (changed()) e.preventDefault(); });
+  load();
+})();
+</script>
+</body>
+</html>
